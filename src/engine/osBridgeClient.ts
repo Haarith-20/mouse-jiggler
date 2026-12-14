@@ -90,6 +90,7 @@ export class OsBridgeClient {
         method: 'POST',
         body: JSON.stringify({
           inputMode: config.inputMode,
+          movementPattern: config.movementPattern,
           intervalMs: config.intervalMs,
           durationLimitMs: config.durationLimitMs,
           jitterEnabled: config.jitterEnabled,

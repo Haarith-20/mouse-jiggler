@@ -14,6 +14,7 @@ function parseArgs(argv) {
     agentOnly: false,
     port: DEFAULT_BRIDGE_PORT,
     mode: 'both',
+    pattern: 'random',
     intervalSec: 300,
     durationSec: 0,
     key: 'F15',
@@ -27,6 +28,7 @@ function parseArgs(argv) {
     else if (arg === '--no-jitter') opts.jitter = false;
     else if (arg === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || DEFAULT_BRIDGE_PORT;
     else if (arg === '--mode' && argv[i + 1]) opts.mode = argv[++i];
+    else if (arg === '--pattern' && argv[i + 1]) opts.pattern = argv[++i];
     else if (arg === '--interval' && argv[i + 1]) opts.intervalSec = Number(argv[++i]) || 300;
     else if (arg === '--duration' && argv[i + 1]) opts.durationSec = Number(argv[++i]) || 0;
     else if (arg === '--key' && argv[i + 1]) opts.key = argv[++i];
@@ -55,6 +57,7 @@ if (opts.headless) {
   }
   engine.start({
     inputMode: opts.mode,
+    movementPattern: opts.pattern,
     intervalMs: Math.max(1, opts.intervalSec) * 1000,
     durationLimitMs: opts.durationSec > 0 ? opts.durationSec * 1000 : null,
     jitterEnabled: opts.jitter,

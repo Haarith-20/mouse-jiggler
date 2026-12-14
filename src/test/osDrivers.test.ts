@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createOsDriver } from '../../server/drivers/index.mjs';
 import { OsJigglerEngine, createOsBridgeServer } from '../../server/osAgent.mjs';
+import { RandomAxisWalker } from '../../server/randomMotion.mjs';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyFn = (...args: any[]) => any;
@@ -189,5 +190,49 @@ describe('OsJigglerEngine & Local HTTP Bridge', () => {
       engine.dispose();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+describe('RandomAxisWalker & Multi-Step OS Jumps', () => {
+  it('generates bounded non-zero random axis destinations whose sub-steps sum exactly to (dx, dy)', () => {
+    const walker = new RandomAxisWalker({ maxRadius: 50, minStep: 4 });
+    let prevTarget = '';
+    let seenDistinct = 0;
+
+    for (let i = 0; i < 20; i += 1) {
+      const jump = walker.nextJump();
+      expect(Math.abs(jump.targetX)).toBeLessThanOrEqual(50);
+      expect(Math.abs(jump.targetY)).toBeLessThanOrEqual(50);
+      expect(Math.hypot(jump.dx, jump.dy)).toBeGreaterThanOrEqual(4);
+      expect(jump.steps.length).toBeGreaterThanOrEqual(1);
+
+      const sumX = jump.steps.reduce((acc, [sx]) => acc + sx, 0);
+      const sumY = jump.steps.reduce((acc, [, sy]) => acc + sy, 0);
+      expect(sumX).toBe(jump.dx);
+      expect(sumY).toBe(jump.dy);
+
+      const key = `${jump.targetX},${jump.targetY}`;
+      if (key !== prevTarget) seenDistinct += 1;
+      prevTarget = key;
+    }
+
+    expect(seenDistinct).toBeGreaterThanOrEqual(15);
+  });
+
+  it('dispatches multiple OS moveMouse sub-steps per pulse in random movementPattern', () => {
+    const sendInputSpy = vi.fn((count: number) => count);
+    const driver = createOsDriver('win32', {
+      koffiLoader: makeMockKoffi({ SendInput: sendInputSpy }),
+    });
+    const engine = new OsJigglerEngine(driver);
+
+    engine.updateConfig({ inputMode: 'mouse', movementPattern: 'random' });
+    const pulse = engine.triggerPulse();
+
+    expect(pulse.kind).toBe('mouse');
+    expect(Math.hypot(pulse.dx as number, pulse.dy as number)).toBeGreaterThanOrEqual(4);
+    expect(sendInputSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+
+    engine.dispose();
   });
 });

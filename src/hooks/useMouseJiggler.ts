@@ -12,6 +12,7 @@ const STORAGE_KEY = 'mouse-jiggler-config-v1';
 
 export const DEFAULT_CONFIG: JigglerConfig = {
   inputMode: 'both',
+  movementPattern: 'random',
   intervalMs: 300_000, // 5 minutes default
   durationLimitMs: null, // Unlimited default
   jitterEnabled: true,
@@ -218,6 +219,7 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       cfg.safeKey,
       stageRef.current,
       scrollSentinelRef.current,
+      cfg.movementPattern,
     );
     const delay = computeNextDelayMs(cfg.intervalMs, cfg.jitterEnabled);
     nextPulseAtRef.current = now + delay;

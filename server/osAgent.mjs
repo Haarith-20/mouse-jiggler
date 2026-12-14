@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createOsDriver } from './drivers/index.mjs';
+import { RandomAxisWalker } from './randomMotion.mjs';
 
 export const DEFAULT_BRIDGE_PORT = 47891;
 
@@ -35,6 +36,7 @@ export class OsJigglerEngine {
     this.status = 'idle'; // 'idle' | 'running' | 'completed'
     this.config = {
       inputMode: 'both',
+      movementPattern: 'random',
       intervalMs: 300_000,
       durationLimitMs: null,
       jitterEnabled: true,
@@ -46,6 +48,7 @@ export class OsJigglerEngine {
     this.lastPulse = null;
     this.lastError = null;
     this.stepIndex = 0;
+    this.walker = new RandomAxisWalker();
     this.ticker = null;
   }
 
@@ -90,8 +93,20 @@ export class OsJigglerEngine {
   }
 
   triggerPulse() {
-    const [dx, dy] = MICRO_STEPS[this.stepIndex % MICRO_STEPS.length];
-    this.stepIndex = (this.stepIndex + 1) % MICRO_STEPS.length;
+    let dx = 0;
+    let dy = 0;
+    let steps = [];
+    if (this.config.movementPattern === 'micro') {
+      [dx, dy] = MICRO_STEPS[this.stepIndex % MICRO_STEPS.length];
+      this.stepIndex = (this.stepIndex + 1) % MICRO_STEPS.length;
+      steps = [[dx, dy]];
+    } else {
+      const jump = this.walker.nextJump();
+      dx = jump.dx;
+      dy = jump.dy;
+      steps = jump.steps;
+    }
+
     const mode = this.config.inputMode;
     const shouldMouse = mode === 'mouse' || mode === 'both';
     const shouldKey = mode === 'keyboard' || mode === 'both';
@@ -101,8 +116,13 @@ export class OsJigglerEngine {
     const errors = [];
 
     if (shouldMouse) {
-      mouseRes = this.driver.moveMouse(dx, dy);
-      if (!mouseRes.ok && mouseRes.error) errors.push(mouseRes.error);
+      for (const [sx, sy] of steps) {
+        mouseRes = this.driver.moveMouse(sx, sy);
+        if (!mouseRes.ok && mouseRes.error) {
+          errors.push(mouseRes.error);
+          break;
+        }
+      }
     }
     if (shouldKey) {
       keyRes = this.driver.pressKey(this.config.safeKey);
@@ -135,6 +155,7 @@ export class OsJigglerEngine {
     this.lastPulse = null;
     this.lastError = null;
     this.stepIndex = 0;
+    this.walker.reset();
 
     this.driver.setAwake(true);
     this.triggerPulse();
@@ -171,6 +192,9 @@ export class OsJigglerEngine {
     const next = { ...this.config };
     if (partialConfig.inputMode === 'mouse' || partialConfig.inputMode === 'keyboard' || partialConfig.inputMode === 'both') {
       next.inputMode = partialConfig.inputMode;
+    }
+    if (partialConfig.movementPattern === 'random' || partialConfig.movementPattern === 'micro') {
+      next.movementPattern = partialConfig.movementPattern;
     }
     if (typeof partialConfig.intervalMs === 'number' && Number.isFinite(partialConfig.intervalMs)) {
       next.intervalMs = Math.max(1000, Math.round(partialConfig.intervalMs));

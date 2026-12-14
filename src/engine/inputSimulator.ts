@@ -1,4 +1,4 @@
-import type { InputMode, PulseEvent, SafeKeyOption } from '../types/jiggler';
+import type { InputMode, MovementPattern, PulseEvent, SafeKeyOption } from '../types/jiggler';
 
 const SAFE_KEY_CODES: Record<SafeKeyOption, { code: string; keyCode: number }> = {
   Shift: { code: 'ShiftLeft', keyCode: 16 },
@@ -14,11 +14,15 @@ export class InputSimulator {
   private pulseCounter = 0;
   private stepIndex = 0;
   private scrollToggle = false;
+  private posX = 0;
+  private posY = 0;
 
   public reset(): void {
     this.pulseCounter = 0;
     this.stepIndex = 0;
     this.scrollToggle = false;
+    this.posX = 0;
+    this.posY = 0;
   }
 
   public triggerPulse(
@@ -26,18 +30,33 @@ export class InputSimulator {
     safeKey: SafeKeyOption,
     stageTarget?: HTMLElement | null,
     scrollSentinel?: HTMLElement | null,
+    movementPattern: MovementPattern = 'random',
   ): PulseEvent {
     this.pulseCounter += 1;
-    this.stepIndex = (this.stepIndex + 1) % 4;
 
-    // Alternating 1-3px diamond micro-pattern returns cursor back to origin cleanly.
-    const offsets: ReadonlyArray<[number, number]> = [
-      [3, 1],
-      [-3, 2],
-      [-2, -3],
-      [2, 0],
-    ];
-    const [dx, dy] = offsets[this.stepIndex];
+    let dx = 0;
+    let dy = 0;
+    if (movementPattern === 'micro') {
+      this.stepIndex = (this.stepIndex + 1) % 4;
+      const offsets: ReadonlyArray<[number, number]> = [
+        [3, 1],
+        [-3, 2],
+        [-2, -3],
+        [2, 0],
+      ];
+      [dx, dy] = offsets[this.stepIndex];
+    } else {
+      const targetX = Math.round((Math.random() * 2 - 1) * 16);
+      const targetY = Math.round((Math.random() * 2 - 1) * 16);
+      dx = targetX - this.posX;
+      dy = targetY - this.posY;
+      if (dx === 0 && dy === 0) {
+        dx = this.posX >= 0 ? -4 : 4;
+        dy = this.posY >= 0 ? -2 : 2;
+      }
+      this.posX += dx;
+      this.posY += dy;
+    }
 
     const shouldMouse = mode === 'mouse' || mode === 'both';
     const shouldKeyboard = mode === 'keyboard' || mode === 'both';

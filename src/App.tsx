@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DiagnosticsPanel } from './components/DiagnosticsPanel';
 import { NativeHelperModal } from './components/NativeHelperModal';
 import { useMouseJiggler } from './hooks/useMouseJiggler';
-import type { InputMode, SafeKeyOption } from './types/jiggler';
+import type { InputMode, MovementPattern, SafeKeyOption } from './types/jiggler';
 import {
   DURATION_PRESETS_MS,
   INTERVAL_PRESETS_MS,
@@ -14,6 +14,11 @@ const INPUT_MODES: ReadonlyArray<{ value: InputMode; label: string }> = [
   { value: 'mouse', label: 'Mouse' },
   { value: 'keyboard', label: 'Keyboard' },
   { value: 'both', label: 'Both' },
+];
+
+const MOVEMENT_PATTERNS: ReadonlyArray<{ value: MovementPattern; label: string }> = [
+  { value: 'random', label: 'Random Axis Walk' },
+  { value: 'micro', label: 'Micro Jiggle' },
 ];
 
 const SAFE_KEYS: ReadonlyArray<SafeKeyOption> = ['F15', 'Shift', 'ScrollLock'];
@@ -55,8 +60,8 @@ export function App() {
     updateConfig({ durationLimitMs: totalMs > 0 ? totalMs : null });
   };
 
-  const cursorX = stats.lastPulse ? stats.lastPulse.dx * 4 : 0;
-  const cursorY = stats.lastPulse ? stats.lastPulse.dy * 4 : 0;
+  const cursorX = stats.lastPulse ? Math.max(-16, Math.min(16, stats.lastPulse.dx)) : 0;
+  const cursorY = stats.lastPulse ? Math.max(-16, Math.min(16, stats.lastPulse.dy)) : 0;
 
   return (
     <div className="app-shell">
@@ -220,6 +225,25 @@ export function App() {
               ))}
             </div>
           </div>
+
+          {config.inputMode !== 'keyboard' && (
+            <div className="control-group">
+              <span className="field-label">Cursor Movement Pattern</span>
+              <div className="segmented" role="group" aria-label="Cursor movement pattern">
+                {MOVEMENT_PATTERNS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    className={config.movementPattern === p.value ? 'seg-btn active' : 'seg-btn'}
+                    aria-pressed={config.movementPattern === p.value}
+                    onClick={() => updateConfig({ movementPattern: p.value })}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {config.inputMode !== 'mouse' && (
             <div className="control-group">

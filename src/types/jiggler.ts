@@ -1,5 +1,7 @@
 export type InputMode = 'mouse' | 'keyboard' | 'both';
 
+export type MovementPattern = 'random' | 'micro';
+
 export type KeepAwakeStrategy = 'auto' | 'wakelock' | 'media' | 'hybrid';
 
 export type SafeKeyOption = 'Shift' | 'F15' | 'ScrollLock';
@@ -8,6 +10,7 @@ export type JigglerStatus = 'idle' | 'running' | 'completed';
 
 export interface JigglerConfig {
   inputMode: InputMode;
+  movementPattern: MovementPattern;
   intervalMs: number;
   durationLimitMs: number | null; // null = unlimited
   jitterEnabled: boolean;

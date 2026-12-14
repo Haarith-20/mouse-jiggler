@@ -262,4 +262,20 @@ describe('Mouse Jiggler Integration & Flow Tests', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('Use Case 8: Switches between Random Axis Walk and Micro Jiggle patterns', async () => {
+    installMockBrowserApis();
+    render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const randomBtn = screen.getByRole('button', { name: 'Random Axis Walk' });
+    const microBtn = screen.getByRole('button', { name: 'Micro Jiggle' });
+    expect(randomBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(microBtn);
+    expect(microBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(randomBtn).toHaveAttribute('aria-pressed', 'false');
+  });
 });
