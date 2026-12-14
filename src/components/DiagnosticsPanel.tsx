@@ -1,11 +1,13 @@
-import type { EngineDiagnostics, KeepAwakeStrategy } from '../types/jiggler';
+import type { EngineDiagnostics, KeepAwakeStrategy, OsBridgeState } from '../types/jiggler';
 
 interface DiagnosticsPanelProps {
   diagnostics: EngineDiagnostics;
+  osBridge: OsBridgeState;
   strategy: KeepAwakeStrategy;
   antiFreezeEnabled: boolean;
   onStrategyChange: (strategy: KeepAwakeStrategy) => void;
   onAntiFreezeChange: (enabled: boolean) => void;
+  onCheckOsBridge: () => void;
 }
 
 const STRATEGIES: ReadonlyArray<{ value: KeepAwakeStrategy; label: string; hint: string }> = [
@@ -17,12 +19,23 @@ const STRATEGIES: ReadonlyArray<{ value: KeepAwakeStrategy; label: string; hint:
 
 export function DiagnosticsPanel({
   diagnostics,
+  osBridge,
   strategy,
   antiFreezeEnabled,
   onStrategyChange,
   onAntiFreezeChange,
+  onCheckOsBridge,
 }: DiagnosticsPanelProps) {
   const badges: Array<{ label: string; active: boolean; detail: string }> = [
+    {
+      label: 'OS Cursor Agent',
+      active: osBridge.connected && osBridge.driverReady,
+      detail: osBridge.connected
+        ? osBridge.driverReady
+          ? osBridge.lastMethod || osBridge.driverName || 'Connected'
+          : osBridge.driverError || 'Driver unavailable'
+        : 'Offline (Browser-only mode)',
+    },
     {
       label: 'Screen Wake Lock',
       active: diagnostics.wakeLockActive,
@@ -68,7 +81,9 @@ export function DiagnosticsPanel({
     <section className="card" aria-labelledby="engine-heading">
       <div className="card-header">
         <h2 id="engine-heading">Keep-Awake Engine &amp; Diagnostics</h2>
-        <span className="pill-neutral">100% Client-Side • $0 Free</span>
+        <button type="button" className="btn-secondary" onClick={onCheckOsBridge}>
+          {osBridge.connected ? 'OS Agent Connected' : 'Reconnect OS Agent'}
+        </button>
       </div>
 
       <div className="engine-controls">

@@ -3,16 +3,23 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "High-efficiency cross-browser Keep-Awake & Mouse/Keyboard Jiggler web tool.",
+  "description": "High-efficiency cross-browser Keep-Awake & Cross-OS Mouse/Keyboard Jiggler tool.",
+  "bin": {
+    "mouse-jiggler": "./bin/mouse-jiggler.mjs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "agent": "node bin/mouse-jiggler.mjs --agent-only",
+    "desktop": "npm run build && node bin/mouse-jiggler.mjs",
+    "headless": "node bin/mouse-jiggler.mjs --headless",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "koffi": "^3.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

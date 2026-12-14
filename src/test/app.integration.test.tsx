@@ -143,9 +143,12 @@ describe('Mouse Jiggler Integration & Flow Tests', () => {
     expect(screen.getByTestId('jiggle-stage')).toHaveTextContent('Key [ScrollLock]');
   });
 
-  it('Use Case 5: Persists configuration in localStorage and generates OS helper scripts', () => {
+  it('Use Case 5: Persists configuration in localStorage and generates OS helper scripts', async () => {
     installMockBrowserApis();
     const { unmount } = render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: '15m' }));
     fireEvent.click(screen.getByRole('button', { name: '2h' }));
@@ -189,5 +192,74 @@ describe('Mouse Jiggler Integration & Flow Tests', () => {
 
     expect(screen.getByTestId('pulse-count')).toHaveTextContent('2');
     expect(screen.getByTestId('jiggle-stage')).toHaveTextContent('Key [F15]');
+  });
+
+  it('Use Case 7: Connects to local Cross-OS Bridge and delegates start/stop for physical OS cursor control', async () => {
+    installMockBrowserApis();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/health')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            driverName: 'Windows Win32 (SendInput + ExecutionState)',
+            platform: 'win32',
+            driverReady: true,
+            driverError: null,
+            status: 'idle',
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          status: 'running',
+          stats: {
+            pulseCount: 1,
+            lastPulse: { osMethod: 'win32-SendInput + win32-SendInput-Key' },
+          },
+          lastError: null,
+          driver: {
+            driverName: 'Windows Win32 (SendInput + ExecutionState)',
+            platform: 'win32',
+            driverReady: true,
+            driverError: null,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText('OS Agent Connected')).toBeInTheDocument();
+    expect(screen.getByText(/Physical OS cursor mode is active/i)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn On' }));
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/start'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn Off' }));
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/stop'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    vi.unstubAllGlobals();
   });
 });

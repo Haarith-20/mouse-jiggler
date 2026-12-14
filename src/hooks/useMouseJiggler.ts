@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InputSimulator } from '../engine/inputSimulator';
 import { MediaFallbackManager } from '../engine/mediaFallback';
+import { OsBridgeClient } from '../engine/osBridgeClient';
 import { PipController } from '../engine/pipController';
 import { WakeLockManager } from '../engine/wakeLockManager';
 import { WorkerTimer } from '../engine/workerTimer';
-import type { EngineDiagnostics, JigglerConfig, JigglerStats } from '../types/jiggler';
+import type { EngineDiagnostics, JigglerConfig, JigglerStats, OsBridgeState } from '../types/jiggler';
 import { computeNextDelayMs, formatClock } from '../utils/timeFormat';
 
 const STORAGE_KEY = 'mouse-jiggler-config-v1';
@@ -58,6 +59,16 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     lastPulse: null,
   });
 
+  const [osBridge, setOsBridge] = useState<OsBridgeState>({
+    connected: false,
+    driverName: null,
+    platform: null,
+    driverReady: false,
+    driverError: null,
+    lastError: null,
+    lastMethod: null,
+  });
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   const scrollSentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -66,11 +77,13 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
   const pipControllerRef = useRef<PipController | null>(null);
   const workerTimerRef = useRef<WorkerTimer | null>(null);
   const simulatorRef = useRef<InputSimulator | null>(null);
+  const osClientRef = useRef<OsBridgeClient | null>(null);
 
   if (!wakeManagerRef.current) wakeManagerRef.current = new WakeLockManager();
   if (!mediaManagerRef.current) mediaManagerRef.current = new MediaFallbackManager();
   if (!workerTimerRef.current) workerTimerRef.current = new WorkerTimer();
   if (!simulatorRef.current) simulatorRef.current = new InputSimulator();
+  if (!osClientRef.current) osClientRef.current = new OsBridgeClient();
 
   const [diagnostics, setDiagnostics] = useState<EngineDiagnostics>(() => ({
     ...wakeManagerRef.current!.getSnapshot(),
@@ -83,6 +96,9 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
 
   const configRef = useRef(config);
   configRef.current = config;
+
+  const osConnectedRef = useRef(false);
+  osConnectedRef.current = osBridge.connected;
 
   const runningRef = useRef(false);
   const startedAtRef = useRef<number | null>(null);
@@ -105,6 +121,12 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       },
     );
   }
+
+  const refreshOsBridge = useCallback(async () => {
+    const state = await osClientRef.current!.checkHealth();
+    setOsBridge(state);
+    return state;
+  }, []);
 
   useEffect(() => {
     try {
@@ -141,6 +163,8 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       documentPipSupported: initialPip.documentPipSupported,
     }));
 
+    void refreshOsBridge();
+
     return () => {
       unsubWake();
       unsubMedia();
@@ -148,8 +172,11 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       void wakeMgr.stop();
       mediaMgr.stop();
       void pipCtrl.close();
+      if (osConnectedRef.current && runningRef.current) {
+        void osClientRef.current?.stop();
+      }
     };
-  }, []);
+  }, [refreshOsBridge]);
 
   const stop = useCallback(async (completed = false) => {
     runningRef.current = false;
@@ -160,6 +187,9 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     await wakeManagerRef.current?.stop();
     mediaManagerRef.current?.stop();
     await pipControllerRef.current?.close();
+    if (osConnectedRef.current) {
+      await osClientRef.current?.stop();
+    }
 
     if (typeof document !== 'undefined') {
       document.title = 'Mouse Jiggler — Keep Device Awake';
@@ -181,7 +211,7 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
 
   stopRef.current = stop;
 
-  const firePulse = useCallback((now: number) => {
+  const firePulse = useCallback((now: number, useOsBridge = true) => {
     const cfg = configRef.current;
     const pulse = simulatorRef.current!.triggerPulse(
       cfg.inputMode,
@@ -198,6 +228,17 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       lastPulse: pulse,
       nextPulseInMs: delay,
     }));
+
+    if (useOsBridge && osConnectedRef.current) {
+      void osClientRef.current!.pulse().then((res) => {
+        if (!res) return;
+        setOsBridge((prev) => ({
+          ...prev,
+          lastError: res.lastError,
+          lastMethod: res.stats?.lastPulse?.osMethod ?? prev.lastMethod,
+        }));
+      });
+    }
   }, []);
 
   const start = useCallback(async () => {
@@ -242,8 +283,22 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       await mediaManagerRef.current!.start();
     }
 
-    // Immediate opening pulse confirms active simulation on start.
-    firePulse(now);
+    const osHealth = await refreshOsBridge();
+    let osHandlesSchedule = false;
+    if (osHealth.connected) {
+      const startedOs = await osClientRef.current!.start(cfg);
+      if (startedOs?.ok) {
+        osHandlesSchedule = true;
+        setOsBridge((prev) => ({
+          ...prev,
+          lastError: startedOs.lastError,
+          lastMethod: startedOs.stats?.lastPulse?.osMethod ?? null,
+        }));
+      }
+    }
+
+    // Immediate visual pulse in tab; skip duplicate OS pulse if OS start just fired one.
+    firePulse(now, !osHandlesSchedule);
 
     workerTimerRef.current!.start(500, (tickNow) => {
       if (!runningRef.current || startedAtRef.current === null) return;
@@ -261,7 +316,8 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       }
 
       if (nextPulseAtRef.current !== null && tickNow >= nextPulseAtRef.current) {
-        firePulse(tickNow);
+        // When OS agent is running, it runs its own native OS timer so pulses continue even if tab closes.
+        firePulse(tickNow, !osHandlesSchedule);
       }
 
       const nextIn =
@@ -287,7 +343,7 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
       ...prev,
       workerTimerActive: workerTimerRef.current!.isUsingWorker(),
     }));
-  }, [firePulse, stop]);
+  }, [firePulse, refreshOsBridge, stop]);
 
   const toggle = useCallback(() => {
     if (runningRef.current) {
@@ -301,6 +357,10 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     setConfig((prev) => {
       const next = { ...prev, ...patch };
       configRef.current = next;
+
+      if (osConnectedRef.current) {
+        void osClientRef.current!.updateConfig(patch);
+      }
 
       if (runningRef.current && startedAtRef.current !== null) {
         const now = Date.now();
@@ -342,7 +402,7 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
   }, []);
 
   const triggerManualPulse = useCallback(() => {
-    firePulse(Date.now());
+    firePulse(Date.now(), true);
   }, [firePulse]);
 
   const togglePip = useCallback(async () => {
@@ -362,6 +422,7 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     config,
     stats,
     diagnostics,
+    osBridge,
     stageRef,
     scrollSentinelRef,
     start,
@@ -370,5 +431,6 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     updateConfig,
     triggerManualPulse,
     togglePip,
+    refreshOsBridge,
   };
 }

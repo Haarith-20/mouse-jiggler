@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import type { JigglerConfig } from '../types/jiggler';
+import type { JigglerConfig, OsBridgeState } from '../types/jiggler';
 import { buildNativeHelperScript, type OsPlatform } from '../utils/nativeScripts';
 
 interface NativeHelperModalProps {
   config: JigglerConfig;
+  osBridge: OsBridgeState;
 }
 
-export function NativeHelperModal({ config }: NativeHelperModalProps) {
+export function NativeHelperModal({ config, osBridge }: NativeHelperModalProps) {
   const [expanded, setExpanded] = useState(false);
   const [platform, setPlatform] = useState<OsPlatform>('windows');
   const [copied, setCopied] = useState(false);
@@ -43,7 +44,7 @@ export function NativeHelperModal({ config }: NativeHelperModalProps) {
   return (
     <section className="card" aria-labelledby="sandbox-note-heading">
       <div className="card-header">
-        <h2 id="sandbox-note-heading">Browser Scope &amp; Optional OS Helper</h2>
+        <h2 id="sandbox-note-heading">Cross-OS Cursor Control &amp; Local Bridge</h2>
         <button
           type="button"
           className="btn-secondary"
@@ -55,12 +56,21 @@ export function NativeHelperModal({ config }: NativeHelperModalProps) {
       </div>
 
       <p className="muted-note">
-        Browser security sandboxes prevent any website from moving your physical OS mouse cursor
-        outside the browser. This app keeps your device awake using native{' '}
-        <strong>Screen Wake Lock</strong>, <strong>Silent Media</strong>, and{' '}
-        <strong>Picture-in-Picture</strong> while simulating in-tab mouse/keyboard activity. If a
-        strict corporate policy forces sleep or a desktop app requires physical cursor movement, use
-        the free generated local script below.
+        {osBridge.connected ? (
+          <>
+            <strong>Physical OS cursor mode is active</strong> via{' '}
+            <code>{osBridge.driverName}</code>. Turning On moves your actual system cursor and
+            dispatches OS keys across Windows, macOS, and Linux.
+          </>
+        ) : (
+          <>
+            To move the <strong>physical OS mouse cursor</strong> across Windows, macOS, and Linux
+            from this UI, run <code>npm run agent</code> (or <code>npm run desktop</code>) from the
+            repo and click <strong>Reconnect OS Agent</strong>. Without the local agent, this site
+            keeps your device awake using <strong>Screen Wake Lock</strong>,{' '}
+            <strong>Silent Media</strong>, and <strong>Picture-in-Picture</strong>.
+          </>
+        )}
       </p>
 
       {expanded && (

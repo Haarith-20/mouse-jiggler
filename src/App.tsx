@@ -23,12 +23,14 @@ export function App() {
     config,
     stats,
     diagnostics,
+    osBridge,
     stageRef,
     scrollSentinelRef,
     toggle,
     updateConfig,
     triggerManualPulse,
     togglePip,
+    refreshOsBridge,
   } = useMouseJiggler();
 
   const [customIntervalNum, setCustomIntervalNum] = useState('5');
@@ -333,15 +335,17 @@ export function App() {
 
         <DiagnosticsPanel
           diagnostics={diagnostics}
+          osBridge={osBridge}
           strategy={config.keepAwakeStrategy}
           antiFreezeEnabled={config.antiFreezeLockEnabled}
           onStrategyChange={(keepAwakeStrategy) => updateConfig({ keepAwakeStrategy })}
           onAntiFreezeChange={(antiFreezeLockEnabled) =>
             updateConfig({ antiFreezeLockEnabled })
           }
+          onCheckOsBridge={() => void refreshOsBridge()}
         />
 
-        <NativeHelperModal config={config} />
+        <NativeHelperModal config={config} osBridge={osBridge} />
       </main>
     </div>
   );

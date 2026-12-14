@@ -38,6 +38,17 @@ export interface PulseEvent {
   dx: number;
   dy: number;
   key?: SafeKeyOption;
+  osMethod?: string;
+}
+
+export interface OsBridgeState {
+  connected: boolean;
+  driverName: string | null;
+  platform: string | null;
+  driverReady: boolean;
+  driverError: string | null;
+  lastError: string | null;
+  lastMethod: string | null;
 }
 
 export interface JigglerStats {
