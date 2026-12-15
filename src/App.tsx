@@ -29,6 +29,7 @@ export function App() {
     stats,
     diagnostics,
     osBridge,
+    osBridgeChecking,
     stageRef,
     scrollSentinelRef,
     toggle,
@@ -360,13 +361,14 @@ export function App() {
         <DiagnosticsPanel
           diagnostics={diagnostics}
           osBridge={osBridge}
+          osBridgeChecking={osBridgeChecking}
           strategy={config.keepAwakeStrategy}
           antiFreezeEnabled={config.antiFreezeLockEnabled}
           onStrategyChange={(keepAwakeStrategy) => updateConfig({ keepAwakeStrategy })}
           onAntiFreezeChange={(antiFreezeLockEnabled) =>
             updateConfig({ antiFreezeLockEnabled })
           }
-          onCheckOsBridge={() => void refreshOsBridge()}
+          onCheckOsBridge={() => void refreshOsBridge(true)}
         />
 
         <NativeHelperModal config={config} osBridge={osBridge} />

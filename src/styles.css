@@ -398,6 +398,16 @@ input[type='number'] {
   color: #94a3b8;
 }
 
+.bridge-alert {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  font-size: 0.82rem;
+}
+
 .helper-box {
   margin-top: 12px;
 }

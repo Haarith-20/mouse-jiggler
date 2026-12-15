@@ -30,17 +30,21 @@ interface StatusResponse {
 async function fetchJsonWithTimeout<T>(
   url: string,
   init: RequestInit = {},
-  timeoutMs = 1200,
+  timeoutMs = 1500,
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const headers: Record<string, string> = {};
+    if (init.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
     const res = await fetch(url, {
       ...init,
       signal: controller.signal,
       headers: {
-        'Content-Type': 'application/json',
-        ...(init.headers || {}),
+        ...headers,
+        ...(init.headers as Record<string, string> | undefined),
       },
     });
     if (!res.ok) {
@@ -59,7 +63,7 @@ export class OsBridgeClient {
     this.baseUrl = baseUrl;
   }
 
-  public async checkHealth(): Promise<OsBridgeState> {
+  public async checkHealth(reportError = false): Promise<OsBridgeState> {
     try {
       const data = await fetchJsonWithTimeout<HealthResponse>(`${this.baseUrl}/api/health`);
       return {
@@ -71,14 +75,20 @@ export class OsBridgeClient {
         lastError: null,
         lastMethod: null,
       };
-    } catch {
+    } catch (err) {
+      const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+      const detail = err instanceof Error && err.name === 'AbortError' ? 'Timed out' : 'Unreachable';
+      const hint = isHttps
+        ? `${detail} at ${this.baseUrl}. Ensure "npm run agent" is running in your terminal; in Incognito or strict browsers, HTTPS pages may block localhost—open http://127.0.0.1:47891 directly instead.`
+        : `${detail} at ${this.baseUrl}. Run "npm run agent" or "npm run desktop" in your terminal.`;
+
       return {
         connected: false,
         driverName: null,
         platform: null,
         driverReady: false,
         driverError: null,
-        lastError: null,
+        lastError: reportError ? hint : null,
         lastMethod: null,
       };
     }

@@ -3,6 +3,7 @@ import type { EngineDiagnostics, KeepAwakeStrategy, OsBridgeState } from '../typ
 interface DiagnosticsPanelProps {
   diagnostics: EngineDiagnostics;
   osBridge: OsBridgeState;
+  osBridgeChecking?: boolean;
   strategy: KeepAwakeStrategy;
   antiFreezeEnabled: boolean;
   onStrategyChange: (strategy: KeepAwakeStrategy) => void;
@@ -20,6 +21,7 @@ const STRATEGIES: ReadonlyArray<{ value: KeepAwakeStrategy; label: string; hint:
 export function DiagnosticsPanel({
   diagnostics,
   osBridge,
+  osBridgeChecking = false,
   strategy,
   antiFreezeEnabled,
   onStrategyChange,
@@ -81,10 +83,25 @@ export function DiagnosticsPanel({
     <section className="card" aria-labelledby="engine-heading">
       <div className="card-header">
         <h2 id="engine-heading">Keep-Awake Engine &amp; Diagnostics</h2>
-        <button type="button" className="btn-secondary" onClick={onCheckOsBridge}>
-          {osBridge.connected ? 'OS Agent Connected' : 'Reconnect OS Agent'}
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={osBridgeChecking}
+          onClick={onCheckOsBridge}
+        >
+          {osBridgeChecking
+            ? 'Checking...'
+            : osBridge.connected
+              ? 'OS Agent Connected'
+              : 'Reconnect OS Agent'}
         </button>
       </div>
+
+      {!osBridge.connected && osBridge.lastError && (
+        <div className="bridge-alert" role="alert">
+          {osBridge.lastError}
+        </div>
+      )}
 
       <div className="engine-controls">
         <label className="field">

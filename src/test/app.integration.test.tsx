@@ -278,4 +278,24 @@ describe('Mouse Jiggler Integration & Flow Tests', () => {
     expect(microBtn).toHaveAttribute('aria-pressed', 'true');
     expect(randomBtn).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('Use Case 9: Shows actionable alert when clicking Reconnect OS Agent while bridge is unreachable', async () => {
+    installMockBrowserApis();
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('Failed to fetch');
+    }));
+
+    render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect OS Agent' }));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/127\.0\.0\.1:47891/i);
+    vi.unstubAllGlobals();
+  });
 });

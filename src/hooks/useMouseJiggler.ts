@@ -70,6 +70,8 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     lastMethod: null,
   });
 
+  const [osBridgeChecking, setOsBridgeChecking] = useState(false);
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   const scrollSentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -123,10 +125,15 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     );
   }
 
-  const refreshOsBridge = useCallback(async () => {
-    const state = await osClientRef.current!.checkHealth();
-    setOsBridge(state);
-    return state;
+  const refreshOsBridge = useCallback(async (reportError = false) => {
+    setOsBridgeChecking(true);
+    try {
+      const state = await osClientRef.current!.checkHealth(reportError);
+      setOsBridge(state);
+      return state;
+    } finally {
+      setOsBridgeChecking(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -425,6 +432,7 @@ export function useMouseJiggler(initialOverride?: Partial<JigglerConfig>) {
     stats,
     diagnostics,
     osBridge,
+    osBridgeChecking,
     stageRef,
     scrollSentinelRef,
     start,
